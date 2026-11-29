@@ -238,7 +238,31 @@
             }
         }
 
+        var canvasResizePending = false;
+        function checkCanvasSize() {
+            if (canvasResizePending) {
+                return;
+            }
+            canvasResizePending = true;
+            requestAnimationFrame(function () {
+                var rect = canvas.getBoundingClientRect();
+                var ratio = window.devicePixelRatio || 1;
+                var width = Math.floor(rect.width * ratio);
+                var height = Math.floor(rect.height * ratio);
+                if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
+                    // Ask SDL to update the buffer and send love.resize together.
+                    window.dispatchEvent(new Event('resize'));
+                }
+                canvasResizePending = false;
+            });
+        }
+
         if (hasWebGL()) {
+            // iOS can finish laying out a Home Screen app after the last window resize event.
+            window.addEventListener('resize', checkCanvasSize);
+            if (window.ResizeObserver) {
+                new ResizeObserver(checkCanvasSize).observe(canvas);
+            }
             loadScript('game.js', function () {
                 loadScript('love.js', function () { Love(Module); });
             });
