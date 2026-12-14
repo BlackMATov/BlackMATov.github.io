@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <title>The Goblin Story</title>
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
     <style>
         html, body {
             margin: 0;
@@ -88,7 +90,7 @@
         var statusText = document.getElementById('status');
 
         window.addEventListener('keydown', function (e) {
-            if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F2', 'F3', 'F5', 'F6'].indexOf(e.key) >= 0) {
+            if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F2', 'F3', 'F5', 'F6', 'F7'].indexOf(e.key) >= 0) {
                 e.preventDefault();
             }
         });
@@ -173,6 +175,9 @@
         window.addEventListener('pagehide', saveRecords);
 
         var gameArguments = ['./game.love'];
+        if (window.matchMedia('(pointer: coarse)').matches) {
+            gameArguments.push('--touch');
+        }
         var pageOptions = { 'tv=0': '--no-tv', 'minimap=0': '--no-minimap', 'perf=1': '--perf' };
         for (var option in pageOptions) {
             if (new RegExp('[?&]' + option + '(&|$)').test(location.search)) {
@@ -235,7 +240,31 @@
             }
         }
 
+        var canvasResizePending = false;
+        function checkCanvasSize() {
+            if (canvasResizePending) {
+                return;
+            }
+            canvasResizePending = true;
+            requestAnimationFrame(function () {
+                var rect = canvas.getBoundingClientRect();
+                var ratio = window.devicePixelRatio || 1;
+                var width = Math.floor(rect.width * ratio);
+                var height = Math.floor(rect.height * ratio);
+                if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
+                    // Ask SDL to update the buffer and send love.resize together.
+                    window.dispatchEvent(new Event('resize'));
+                }
+                canvasResizePending = false;
+            });
+        }
+
         if (hasWebGL()) {
+            // iOS can finish laying out a Home Screen app after the last window resize event.
+            window.addEventListener('resize', checkCanvasSize);
+            if (window.ResizeObserver) {
+                new ResizeObserver(checkCanvasSize).observe(canvas);
+            }
             loadScript('game.js', function () {
                 loadScript('love.js', function () { Love(Module); });
             });
